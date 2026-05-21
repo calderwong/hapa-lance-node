@@ -1,0 +1,26 @@
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Virtual environments
+.venv/
+venv/
+
+# Local secrets/config
+.node_token
+.env
+.env.*
+
+# Generated local Hapa/Lance artifacts
+data/datasets/
+artifacts/
+
+# OS/editor
+.DS_Store
+.vscode/
+.idea/

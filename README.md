@@ -1,0 +1,149 @@
+# Hapa Lance Node
+
+Local, loopback-by-default Lance projection node for the Hapa ecosystem.
+
+Hapa Lance Node wraps the Lance dataset format (`pylance`) with a small Python/FastAPI service, CLI, and browser UI. Its verified role is to turn local Hapa artifacts -- Cards, wiki markdown, JSONL records, multimodal rows, and embedding vectors -- into fast local Lance datasets for search and retrieval experiments.
+
+It is a projection/index layer, not the source of truth for Hapa canon or memory. Canonical meaning should stay in the Hapa wiki / Lore Node, while lineage and network truth can live in append-only log layers. Lance datasets are the local, queryable working views.
+
+## Hapa ecosystem role
+
+Connection opportunity: this node gives humans and AI agents a shared local table/vector surface for exploring Hapa artifacts without mutating canon. Pain signal: raw markdown folders, JSON records, and future multimodal artifacts are hard to scan, sample, and retrieve consistently. Dao transition: Hapa artifacts move from scattered files into local projection datasets with schemas, counts, samples, exact text search, and vector search.
+
+Verified capabilities from repository code:
+
+- Store Lance datasets under `data/datasets/` by default.
+- Create or overwrite datasets from JSON records.
+- Append JSON records from API or CLI.
+- Ingest JSONL files.
+- Ingest Markdown folders, including the Hapa worldbuilding wiki.
+- Inspect dataset schema, version count, row count, and sample rows.
+- Run exact text scans over string columns.
+- Add deterministic local text embeddings with `hapa-local-hash-v1` when no external embedding model is configured.
+- Run Lance nearest-neighbor vector search over fixed-size `vector` columns.
+- Serve a browser UI at `/` plus health, capabilities, telemetry, and authenticated `/v1/*` API routes.
+
+Inferred ecosystem fit, not runtime truth: Hapa Lance Node is best treated as a local retrieval/projection bridge between the Hapa wiki, Cards, future Hypercore/log lineage, and local agent workflows that need fast row/vector access.
+
+Global wiki note: `[[hapa-lance-node]]` in `/Users/calderwong/Desktop/Hapa_Worldbuilding_Wiki/Nodes/Existing/hapa-lance-node.md`.
+
+## Quick start
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install -U pip
+python -m pip install -r requirements.txt
+
+python -m hapa_lance_node start
+```
+
+Then open:
+
+```bash
+open http://127.0.0.1:8741
+```
+
+The bearer token is created on first use and persisted to `.node_token` unless `HAPA_LANCE_TOKEN` or `HAPA_LANCE_TOKEN_FILE` is set.
+
+## Make targets
+
+```bash
+make install     # create .venv and install requirements
+make start       # run the FastAPI/Uvicorn service
+make test        # run unit tests with pytest
+make self-test   # start service and exercise health/API/dataset/search/vector flow
+```
+
+## CLI
+
+```bash
+python -m hapa_lance_node token
+python -m hapa_lance_node start
+python -m hapa_lance_node health
+python -m hapa_lance_node capabilities
+python -m hapa_lance_node list
+python -m hapa_lance_node create cards --record '{"id":"card-1","text":"hello Hapa"}'
+python -m hapa_lance_node append cards --record '{"id":"card-2","text":"second"}'
+python -m hapa_lance_node inspect cards
+python -m hapa_lance_node search cards Hapa
+python -m hapa_lance_node vector-search cards Hapa
+python -m hapa_lance_node ingest-jsonl cards ./records.jsonl --mode overwrite --embed
+python -m hapa_lance_node ingest-markdown wiki_sample /Users/calderwong/Desktop/Hapa_Worldbuilding_Wiki --limit 100 --embed
+```
+
+## API
+
+Public:
+
+- `GET /` -- browser UI from `web/index.html`
+- `GET /health` -- unauthenticated health payload
+
+Authenticated with `Authorization: Bearer <token>`:
+
+- `GET /capabilities`
+- `GET /v1/capabilities`
+- `GET /v1/datasets`
+- `POST /v1/datasets`
+- `GET /v1/datasets/{name}`
+- `DELETE /v1/datasets/{name}`
+- `POST /v1/datasets/{name}/records`
+- `POST /v1/ingest/jsonl`
+- `POST /v1/ingest/markdown-folder`
+- `GET /v1/datasets/{name}/search?q=...`
+- `POST /v1/datasets/{name}/vector-search`
+- `GET /v1/telemetry`
+
+## Configuration
+
+Environment variables:
+
+- `HAPA_LANCE_DATA_ROOT`: base data directory. Default: `./data` inside the repo.
+- `HAPA_LANCE_DATASET_ROOT`: Lance dataset directory. Default: `./data/datasets`.
+- `HAPA_LANCE_HOST`: bind host. Default: `127.0.0.1`.
+- `HAPA_LANCE_PORT`: bind port. Default: `8741`.
+- `HAPA_LANCE_TOKEN`: explicit bearer token. If set, no token file is needed.
+- `HAPA_LANCE_TOKEN_FILE`: token file path. Default: `./.node_token`.
+
+Security posture: this service is loopback-by-default and uses a bearer token for `/v1/*`, `/capabilities`, and telemetry routes. Do not expose it to a network without adding stronger operational controls around token storage, TLS, and allowed origins.
+
+## Data inputs and outputs
+
+Inputs:
+
+- JSON records from CLI/API.
+- JSONL files, one object per line.
+- Markdown folders such as `/Users/calderwong/Desktop/Hapa_Worldbuilding_Wiki`.
+- Optional numeric vector fields in records.
+
+Outputs:
+
+- Lance datasets at `data/datasets/<safe-name>.lance` by default.
+- API/CLI JSON payloads containing dataset metadata, samples, search matches, vector matches, capabilities, and telemetry.
+- A local token file at `.node_token` unless overridden.
+
+`--embed` uses `hapa-local-hash-v1`, a deterministic local hash embedding that creates a valid Lance `vector` column without network calls or model downloads. It is good enough for smoke tests, demos, and wiring Hapa retrieval flows. Production semantic retrieval should swap in a real embedding model while keeping the same `vector` column contract.
+
+## Development and verification
+
+Cheap checks used by this repo:
+
+```bash
+python -m pytest tests
+python -m hapa_lance_node self-test
+```
+
+The self-test starts the local service, checks `/health` and `/v1/capabilities`, creates/updates test Lance datasets, performs exact text search, performs vector search, checks telemetry, then shuts the service down.
+
+## License and attribution
+
+Project-level license: MIT under Hapa.ai / Calder Wong. See `LICENSE`.
+
+Bananas attribution option: contributors may opt into Bananas work-contribution tracking for attribution and coordination. Bananas tracking is optional metadata for recognizing work; it does not replace the MIT project license or any third-party license notices. Preserve third-party notices from dependencies and generated artifacts when redistributing them.
+
+## Current risks / boundaries
+
+- Lance datasets in `data/datasets/` are generated local artifacts and should not be treated as canonical Hapa truth.
+- `.node_token` is a local secret and should not be committed.
+- The browser UI expects the operator to paste the local bearer token before calling authenticated dataset routes.
+- Vector quality from `hapa-local-hash-v1` is only a deterministic wiring scaffold, not semantic retrieval quality.

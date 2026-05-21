@@ -1,0 +1,141 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Hapa Lance Node</title>
+  <style>
+    :root { --bg:#080a12; --panel:#111827; --line:#273047; --text:#e9edf8; --muted:#9aa7bd; --green:#8ef0c4; --blue:#78a6ff; --gold:#f4c35c; --red:#ff7878; }
+    * { box-sizing:border-box; }
+    body { margin:0; font:14px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; background:radial-gradient(circle at top left,#17213a,var(--bg) 38%); color:var(--text); }
+    header { padding:24px 28px; border-bottom:1px solid var(--line); display:flex; justify-content:space-between; gap:18px; align-items:flex-end; }
+    h1 { margin:0; font-size:26px; } p { color:var(--muted); margin:4px 0 0; }
+    main { display:grid; grid-template-columns:320px 1fr; gap:18px; padding:20px; }
+    section { background:rgba(17,24,39,.82); border:1px solid var(--line); border-radius:12px; padding:16px; }
+    label { display:block; color:var(--muted); font-size:12px; margin:10px 0 4px; }
+    input, textarea { width:100%; border:1px solid var(--line); background:#070a13; color:var(--text); border-radius:8px; padding:9px; }
+    input[type="checkbox"] { width:auto; }
+    textarea { min-height:130px; font-family:ui-monospace,SFMono-Regular,Menlo,monospace; }
+    button { border:1px solid var(--line); background:#151b2d; color:var(--text); border-radius:8px; padding:8px 10px; cursor:pointer; }
+    button:hover { border-color:var(--blue); }
+    .row { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
+    .pill { display:inline-flex; border:1px solid var(--line); border-radius:999px; padding:3px 8px; color:var(--green); font-size:12px; }
+    .dataset { padding:10px; border:1px solid var(--line); border-radius:10px; margin:8px 0; cursor:pointer; }
+    .dataset:hover { border-color:var(--blue); }
+    pre { white-space:pre-wrap; overflow:auto; background:#070a13; border:1px solid var(--line); border-radius:10px; padding:12px; max-height:560px; }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <h1>Hapa Lance Node</h1>
+      <p>Local Lance projection/index layer for Cards, wiki chunks, embeddings, and multimodal records.</p>
+    </div>
+    <div class="row">
+      <span class="pill" id="status">loading</span>
+      <button onclick="refresh()">Refresh</button>
+    </div>
+  </header>
+  <main>
+    <section>
+      <h2>Connection</h2>
+      <label>Bearer token</label>
+      <input id="token" placeholder="cat .node_token">
+      <h2>Datasets</h2>
+      <div id="datasets"></div>
+      <h2>Create / Append</h2>
+      <label>Dataset</label>
+      <input id="datasetName" value="cards">
+      <label>JSON record</label>
+      <textarea id="recordJson">{"id":"card-1","text":"Hello Lance from Hapa","kind":"card"}</textarea>
+      <div class="row">
+        <button onclick="createDataset()">Create/Overwrite</button>
+        <button onclick="appendRecord()">Append</button>
+      </div>
+      <h2>Search</h2>
+      <label>Query</label>
+      <input id="query" value="Hapa">
+      <div class="row">
+        <button onclick="searchDataset()">Text Search</button>
+        <button onclick="vectorSearchDataset()">Vector Search</button>
+      </div>
+      <h2>Markdown Ingest</h2>
+      <label>Folder path</label>
+      <input id="folderPath" value="/Users/calderwong/Desktop/Hapa_Worldbuilding_Wiki">
+      <label class="row"><input id="embedText" type="checkbox" checked> Add local text embeddings</label>
+      <button onclick="ingestMarkdown()">Ingest folder</button>
+    </section>
+    <section>
+      <h2 id="detailTitle">Output</h2>
+      <pre id="output"></pre>
+    </section>
+  </main>
+  <script>
+    let selected = null;
+    const $ = id => document.getElementById(id);
+    const headers = () => ({ "Content-Type": "application/json", "Authorization": `Bearer ${$("token").value.trim()}` });
+    const show = data => { $("output").textContent = typeof data === "string" ? data : JSON.stringify(data, null, 2); };
+    async function api(path, options={}) {
+      const res = await fetch(path, { ...options, headers: { ...headers(), ...(options.headers || {}) } });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.detail || res.statusText);
+      return data;
+    }
+    async function refresh() {
+      const h = await fetch("/health").then(r => r.json());
+      $("status").textContent = `${h.status} · ${h.dataset_count} datasets`;
+      if (!$("token").value.trim()) { show("Paste the token from .node_token to list datasets."); return; }
+      const data = await api("/v1/datasets");
+      $("datasets").innerHTML = "";
+      for (const d of data.datasets) {
+        const el = document.createElement("div");
+        el.className = "dataset";
+        el.textContent = `${d.name} · ${d.rows} rows · ${d.versions} versions`;
+        el.onclick = () => inspect(d.name);
+        $("datasets").appendChild(el);
+      }
+      show(data);
+    }
+    async function inspect(name) {
+      selected = name;
+      $("datasetName").value = name;
+      $("detailTitle").textContent = `Dataset: ${name}`;
+      show(await api(`/v1/datasets/${encodeURIComponent(name)}`));
+    }
+    async function createDataset() {
+      const body = { name: $("datasetName").value, mode: "overwrite", records: [JSON.parse($("recordJson").value)] };
+      show(await api("/v1/datasets", { method:"POST", body:JSON.stringify(body) }));
+      await refresh();
+    }
+    async function appendRecord() {
+      const name = $("datasetName").value;
+      show(await api(`/v1/datasets/${encodeURIComponent(name)}/records`, { method:"POST", body:JSON.stringify({ records:[JSON.parse($("recordJson").value)] }) }));
+      await refresh();
+    }
+    async function searchDataset() {
+      const name = $("datasetName").value || selected;
+      show(await api(`/v1/datasets/${encodeURIComponent(name)}/search?q=${encodeURIComponent($("query").value)}`));
+    }
+    async function vectorSearchDataset() {
+      const name = $("datasetName").value || selected;
+      show(await api(`/v1/datasets/${encodeURIComponent(name)}/vector-search`, {
+        method:"POST",
+        body:JSON.stringify({ query:$("query").value, limit:10 })
+      }));
+    }
+    async function ingestMarkdown() {
+      show(await api("/v1/ingest/markdown-folder", {
+        method:"POST",
+        body:JSON.stringify({
+          dataset:$("datasetName").value,
+          path:$("folderPath").value,
+          mode:"overwrite",
+          embed_text:$("embedText").checked
+        })
+      }));
+      await refresh();
+    }
+    refresh().catch(err => show(err.message));
+  </script>
+</body>
+</html>
