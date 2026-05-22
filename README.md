@@ -147,3 +147,11 @@ Bananas attribution option: contributors may opt into Bananas work-contribution 
 - `.node_token` is a local secret and should not be committed.
 - The browser UI expects the operator to paste the local bearer token before calling authenticated dataset routes.
 - Vector quality from `hapa-local-hash-v1` is only a deterministic wiring scaffold, not semantic retrieval quality.
+
+<!-- HAPA-README-SCREENSHOT-2026-05-22 -->
+
+## Screenshot
+
+![hapa-lance-node UI screenshot](docs/assets/screenshots/readme-hapa-lance-node.png)
+
+Hapa Lance Node local index/projection UI.
