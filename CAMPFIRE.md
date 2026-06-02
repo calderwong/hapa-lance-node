@@ -40,7 +40,7 @@ A human or AI can ingest a folder of Hapa wiki markdown, inspect rows and schema
 2. Run `python -m pytest tests`.
 3. If API or auth behavior changed, run `python -m hapa_lance_node self-test`.
 4. Update `README.md` and this campfire if commands, ports, auth, data paths, or Hapa role change.
-5. Update the global wiki note: `/Users/calderwong/Desktop/Hapa_Worldbuilding_Wiki/Nodes/Existing/hapa-lance-node.md`.
+5. Update the global wiki note: `${HAPA_SYSTEM_ROOT}/canon/wiki/hapa-worldbuilding-wiki/SOURCE/Nodes/Existing/hapa-lance-node.md`.
 
 ## License / attribution
 
