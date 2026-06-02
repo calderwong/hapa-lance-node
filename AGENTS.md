@@ -1,0 +1,42 @@
+# Hapa Lance Node Agent Guide
+
+## Node Role
+
+`hapa-lance-node` is Hapa's local projection and indexing layer for Markdown, card records, JSONL rows, embeddings, and multimodal retrieval experiments. It should be treated as a queryable view over Hapa knowledge, not the canonical source of truth.
+
+## Source Of Truth
+
+- `README.md` defines the node role, API, CLI, configuration, and boundaries.
+- `hapa_lance_node/` owns the FastAPI service, CLI, ingestion, search, vector, and telemetry behavior.
+- `tests/` covers service and projection behavior.
+- `web/index.html` is the local browser UI.
+- `SECURITY.md` defines publication secret checks.
+- `Makefile` contains the fast install/start/test/self-test commands.
+
+## Safe Edit Boundaries
+
+- Keep the service loopback-first and bearer-token gated for write/query routes.
+- Do not commit `.node_token`, `.env`, Lance datasets, generated caches, local embeddings, or copied source corpora.
+- Keep generated datasets under `data/datasets/` or an explicit external data root.
+- Preserve lineage fields when ingesting wiki, card, or Second Brain records so projection rows can point back to canonical sources.
+- Prefer additive API fields over breaking existing CLI/API contracts used by other Hapa nodes.
+
+## Hapa Connectivity
+
+- Reads Hapa wiki Markdown, card JSON/JSONL, Second Brain exports, and future vault manifests.
+- Produces Lance datasets, exact/vector search results, telemetry, and projection metadata.
+- Related nodes: Hapa wiki, `hapa_second_brain`, `hapa-lore-node`, `hapa-telemetry-node`, `hapa-quest-keeper`, and Overwatch Kanban.
+- Durable datasets and large embedding artifacts belong in `hapa-vault`; this repo should hold source code, tests, docs, schemas, and tiny examples.
+
+## Verification
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install -U pip
+python -m pip install -r requirements.txt
+python -m pytest tests
+python -m hapa_lance_node self-test
+```
+
+Before public release, run secret and tracked-size scans and confirm no generated `.lance` dataset is tracked.
