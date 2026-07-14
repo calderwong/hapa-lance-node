@@ -1,5 +1,13 @@
 # Hapa Lance Node Agent Guide
 
+Universal Hapa Card Plane v1 is released. Lance is a rebuildable projection/subscriber and small origin; it never becomes acknowledged Card truth and must commit its projection before acknowledging Overwind cursors.
+
+**If this is your entry point:** Read the Hapa front door overview + quickstart before deep work on any single node:
+
+- `$HAPA_DESKTOP_ROOT/hapa/README.md`
+- `docs/NEW_AGENT_QUICKSTART.md`
+- `docs/ECOSYSTEM_ARCHITECTURE.md` + `docs/GLOSSARY.md`
+
 ## Node Role
 
 `hapa-lance-node` is Hapa's local projection and indexing layer for Markdown, card records, JSONL rows, embeddings, and multimodal retrieval experiments. It should be treated as a queryable view over Hapa knowledge, not the canonical source of truth.
@@ -27,6 +35,15 @@
 - Produces Lance datasets, exact/vector search results, telemetry, and projection metadata.
 - Related nodes: Hapa wiki, `hapa_second_brain`, `hapa-lore-node`, `hapa-telemetry-node`, `hapa-quest-keeper`, and Overwatch Kanban.
 - Durable datasets and large embedding artifacts belong in `hapa-vault`; this repo should hold source code, tests, docs, schemas, and tiny examples.
+
+## Completion Commit Protocol
+
+- A source or documentation task is not complete until its intended changes are verified and recorded in a focused commit.
+- Before committing, inspect the worktree and staged diff, then stage only the files intended for the task.
+- Never commit credentials, runtime databases, logs, generated media, build outputs, private payloads, or workstation-specific absolute paths.
+- Use a focused commit message, preserve the repository's configured identity, and never rewrite global Git identity settings.
+- A commit does not authorize a push, merge, deployment, or other external action; those require the task's explicit authority.
+- If required verification fails, the task is not complete: keep the failure visible and report the blocker.
 
 ## Verification
 

@@ -1,10 +1,14 @@
 # Hapa Lance Node
 
+Universal Hapa Card Plane v1 is released. Lance is a small Card origin plus a rebuildable vector/columnar subscriber; Overwind Postgres—not Lance datasets—is acknowledged Card truth. Lance commits fixed-watermark snapshots/deltas before acknowledging its durable cursor. See `docs/OVERWIND_CARD_PLANE.md`.
+
 Local, loopback-by-default Lance projection node for the Hapa ecosystem.
 
 Hapa Lance Node wraps the Lance dataset format (`pylance`) with a small Python/FastAPI service, CLI, and browser UI. Its verified role is to turn local Hapa artifacts -- Cards, wiki markdown, JSONL records, multimodal rows, and embedding vectors -- into fast local Lance datasets for search and retrieval experiments.
 
 It is a projection/index layer, not the source of truth for Hapa canon or memory. Canonical meaning should stay in the Hapa wiki / Lore Node, while lineage and network truth can live in append-only log layers. Lance datasets are the local, queryable working views.
+
+**If you landed directly here:** For the full ecosystem map, quickstart, architecture, and glossary (including how Lance fits the broader picture and fleet view), visit the **Hapa front door** first: `$HAPA_DESKTOP_ROOT/hapa/README.md` (see especially the new `docs/NEW_AGENT_QUICKSTART.md` and `docs/ECOSYSTEM_ARCHITECTURE.md`).
 
 ## Hapa ecosystem role
 
@@ -21,6 +25,7 @@ Verified capabilities from repository code:
 - Run exact text scans over string columns.
 - Add deterministic local text embeddings with `hapa-local-hash-v1` when no external embedding model is configured.
 - Run Lance nearest-neighbor vector search over fixed-size `vector` columns.
+- Publish canonical Lance-origin Card events and consume Overwind Card deltas into append-only current/history/relationship/embedding datasets with durable cursors.
 - Serve a browser UI at `/` plus health, capabilities, telemetry, and authenticated `/v1/*` API routes.
 
 Inferred ecosystem fit, not runtime truth: Hapa Lance Node is best treated as a local retrieval/projection bridge between the Hapa wiki, Cards, future Hypercore/log lineage, and local agent workflows that need fast row/vector access.
@@ -93,6 +98,10 @@ Authenticated with `Authorization: Bearer <token>`:
 - `GET /v1/datasets/{name}/search?q=...`
 - `POST /v1/datasets/{name}/vector-search`
 - `GET /v1/telemetry`
+- `GET /v1/card-plane/status` and `/v1/card-plane/current`
+- `POST /v1/card-plane/origin` -- append a Lance-origin create/revision to the durable local outbox.
+- `POST /v1/card-plane/deltas` -- with supplied events, consume them idempotently; with an empty body, authenticate to Overwind and pull after the durable `hapa-lance-node` cursor.
+- `POST /v1/card-plane/rebuild` -- with an empty body, register `hapa-lance-node`, pull the complete Overwind ledger, rebuild reserved projections, and acknowledge only after local commit.
 
 ## Configuration
 
@@ -104,6 +113,8 @@ Environment variables:
 - `HAPA_LANCE_PORT`: bind port. Default: `8741`.
 - `HAPA_LANCE_TOKEN`: explicit bearer token. If set, no token file is needed.
 - `HAPA_LANCE_TOKEN_FILE`: token file path. Default: `./.node_token`.
+- `HAPA_OVERWIND_URL`: authoritative Card API. Default: `http://127.0.0.1:8788`.
+- `HAPA_LANCE_OVERWIND_TOKEN`, `HAPA_OVERWIND_TOKEN`, or `HAPA_OVERWIND_TOKEN_FILE`: Overwind subscriber credential; the shared token file defaults to `~/.hapa-overwind/.node_token`.
 
 Security posture: this service is loopback-by-default and uses a bearer token for `/v1/*`, `/capabilities`, and telemetry routes. Do not expose it to a network without adding stronger operational controls around token storage, TLS, and allowed origins.
 
@@ -144,6 +155,7 @@ Bananas attribution option: contributors may opt into Bananas work-contribution 
 ## Current risks / boundaries
 
 - Lance datasets in `data/datasets/` are generated local artifacts and should not be treated as canonical Hapa truth.
+- Reserved `hapa_card_*` datasets reject generic overwrite/delete. Normal Card-plane operations append revisions, relationships, embeddings, checkpoints, and tombstones; only the authenticated rebuild route may replace these projections.
 - `.node_token` is a local secret and should not be committed.
 - The browser UI expects the operator to paste the local bearer token before calling authenticated dataset routes.
 - Vector quality from `hapa-local-hash-v1` is only a deterministic wiring scaffold, not semantic retrieval quality.

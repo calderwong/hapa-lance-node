@@ -1,6 +1,9 @@
 from pathlib import Path
+import json
 
 from hapa_lance_node.lance_service import LanceService
+from hapa_lance_node.card_plane import LanceCardPlane, digest
+import pytest
 
 
 def test_write_append_inspect_and_search(tmp_path: Path):
@@ -41,3 +44,43 @@ def test_local_embeddings_and_vector_search(tmp_path: Path):
     matches = svc.search_vector("embedded-cards", svc.embed_text("canon wormhole"), limit=1)
     assert matches[0]["id"] == "wormhole"
     assert "_distance" in matches[0]
+
+
+def test_card_plane_producer_subscriber_and_rebuild_parity(tmp_path: Path):
+    plane = LanceCardPlane(tmp_path / "datasets")
+    created = plane.publish("local-1", {"title": "Lance Card", "summary": "vector lineage"}, "2026-07-11T00:00:00Z")
+    revised = plane.publish("local-1", {"title": "Lance Card v2", "summary": "vector lineage revised"}, "2026-07-11T00:01:00Z")
+    assert created["origin_cursor"] == 1 and revised["origin_cursor"] == 2
+    events = [
+        {"ledger_position": 1, "event_id": created["event"]["event_id"], "event": created["event"]},
+        {"ledger_position": 2, "event_id": revised["event"]["event_id"], "event": revised["event"]},
+    ]
+    relationship = json.loads(json.dumps(revised["event"]))
+    relationship.update(event_id="relationship-fixture", event_type="card.relationship.appended")
+    relationship["revision"] = {"expected": 2, "resulting": 3}
+    relationship["payload"] = {"relationship_id":"rel-1","relationship_type":"related_to","operation":"add",
+        "source_card_id":relationship["card_id"],"target_card_id":"hapa-card:v1:dGFyZ2V0:Y2FyZA"}
+    relationship["digests"]["event"] = digest(relationship)
+    tombstone = json.loads(json.dumps(relationship))
+    tombstone.update(event_id="tombstone-fixture", event_type="card.tombstoned")
+    tombstone["revision"] = {"expected": 3, "resulting": 4}; tombstone["payload"] = {"reason":"fixture"}
+    tombstone["digests"]["event"] = digest(tombstone)
+    events += [{"ledger_position":3,"event_id":relationship["event_id"],"event":relationship},
+               {"ledger_position":4,"event_id":tombstone["event_id"],"event":tombstone}]
+    first = plane.consume(events)
+    assert first["accepted"] == 4 and first["source_watermark"] == 4
+    duplicate = plane.consume(events)
+    assert duplicate["accepted"] == 0 and duplicate["duplicates"] == 4
+    before = digest(plane.current_rows())
+    assert plane.current_rows()[0]["revision"] == 4 and plane.current_rows()[0]["tombstoned"] is True
+    assert plane.lance.inspect("hapa_card_events").rows == 4
+    assert plane.lance.inspect("hapa_card_relationships").rows == 1
+    embeddings = plane.lance.inspect("hapa_card_embeddings")
+    assert embeddings.rows >= 2 and any(field["name"] == "embedding_model" for field in embeddings.fields)
+    rebuilt = plane.rebuild(events)
+    assert rebuilt["projection_digest"] == before and rebuilt["source_watermark"] == 4
+    with pytest.raises(ValueError):
+        plane.lance.write_records("hapa_card_events", [{"id":"bad"}], mode="overwrite")
+    with pytest.raises(ValueError):
+        plane.lance.delete("hapa_card_current")
+    plane.close()

@@ -19,6 +19,7 @@ venv/
 # Generated local Hapa/Lance artifacts
 data/datasets/
 artifacts/
+graphify-out/
 
 # OS/editor
 .DS_Store

@@ -1,0 +1,19 @@
+{
+  "id": "hapa-lance-node",
+  "name": "Hapa Lance Node",
+  "kind": "service",
+  "status": "active",
+  "role": "rebuildable projection and vector index",
+  "runtime": {"host": "127.0.0.1", "port": 8741, "start": "python -m hapa_lance_node start"},
+  "auth": {"type": "bearer", "requiredFor": "/v1/*"},
+  "capabilities": [
+    "lance-dataset-projection",
+    "text-and-vector-search",
+    "canonical-card-origin-events-v1",
+    "overwind-card-delta-subscriber-v1",
+    "append-only-card-current-history-v1",
+    "overwind-card-rebuild-parity-v1"
+  ],
+  "truth": {"role": "rebuildable_projection", "cardSubscriberTruth": "hapa-overwind-node/Postgres"},
+  "cardPlane": {"reference": "docs/OVERWIND_CARD_PLANE.md", "reservedDatasetPrefix": "hapa_card_"}
+}
