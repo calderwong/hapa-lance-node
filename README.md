@@ -6,6 +6,15 @@ Local, loopback-by-default Lance projection node for the Hapa ecosystem.
 
 Hapa Lance Node wraps the Lance dataset format (`pylance`) with a small Python/FastAPI service, CLI, and browser UI. Its verified role is to turn local Hapa artifacts -- Cards, wiki markdown, JSONL records, multimodal rows, and embedding vectors -- into fast local Lance datasets for search and retrieval experiments.
 
+## Ownership and upstream attribution
+
+| Role | Source | What it owns |
+| --- | --- | --- |
+| Hapa Lance Node | This repository | Hapa ingestion, projection ownership rules, Card-plane adapter, auth, telemetry, UI/API/CLI, and deterministic local embeddings. |
+| Upstream Lance | [lancedb/lance](https://github.com/lancedb/lance) | The Lance columnar/vector dataset format, `pylance` library, releases, and upstream performance/product claims. |
+
+**Hapa relationship: Integrated.** Hapa owns the node and its Hapa data contracts, not the underlying Lance format or library.
+
 It is a projection/index layer, not the source of truth for Hapa canon or memory. Canonical meaning should stay in the Hapa wiki / Lore Node, while lineage and network truth can live in append-only log layers. Lance datasets are the local, queryable working views.
 
 **If you landed directly here:** For the full ecosystem map, quickstart, architecture, and glossary (including how Lance fits the broader picture and fleet view), visit the **Hapa front door** first: `$HAPA_DESKTOP_ROOT/hapa/README.md` (see especially the new `docs/NEW_AGENT_QUICKSTART.md` and `docs/ECOSYSTEM_ARCHITECTURE.md`).
