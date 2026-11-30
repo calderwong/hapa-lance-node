@@ -109,3 +109,59 @@ def test_overwind_acknowledgement_requires_batch_and_receipt_binding():
     consumer.receipt = {**consumer.receipt, "acknowledged_cursor": 5}
     with pytest.raises(ValueError, match="projected batch"):
         consumer.acknowledge(items, projection)
+
+def test_sync_replays_from_overwind_checkpoint_after_ack_failure():
+    from hapa_lance_node.overwind_client import OverwindCardSubscriber
+
+    class Projection:
+        watermark = 0
+
+        def status(self, subscriber_id):
+            assert subscriber_id == "fixture"
+            return {"source_watermark": self.watermark,
+                    "last_event_id": "tail" if self.watermark else None,
+                    "truth_state": "local-projection-unverified" if self.watermark else "local-stale"}
+
+        def consume(self, items, subscriber_id):
+            assert items == [{"ledger_position": 1, "event_id": "tail"}]
+            duplicates = self.watermark
+            self.watermark = 1
+            return {"duplicates": duplicates, **self.status(subscriber_id)}
+
+    class FixtureSubscriber(OverwindCardSubscriber):
+        subscriber_id = "fixture"
+        fail_ack = True
+        remote_cursor = 0
+
+        def register(self):
+            pass
+
+        def deltas(self, after):
+            assert after == 0
+            return [{"ledger_position": 1, "event_id": "tail"}], 1
+
+        def request(self, path, method="GET", body=None):
+            if method == "GET":
+                assert path == "/v1/cards/subscriptions/status?subscriber_id=fixture"
+                return {"ok": True, "schema": "hapa.card.subscription.v1",
+                        "subscriber_id": "fixture", "cursor": self.remote_cursor, "head": 1,
+                        "replay_authority": "postgres"}
+            if self.fail_ack:
+                raise OSError("fixture acknowledgement unavailable")
+            return {"ok": True, "schema": "hapa.card.subscription.v1",
+                    "subscriber_id": "fixture", "acknowledged_cursor": 1}
+
+    subscriber = FixtureSubscriber.__new__(FixtureSubscriber)
+    subscriber.plane = Projection()
+    with pytest.raises(OSError, match="fixture acknowledgement unavailable"):
+        subscriber.sync()
+    assert subscriber.plane.watermark == 1
+    subscriber.fail_ack = False
+    recovered = subscriber.sync()
+    assert recovered["duplicates"] == 1
+    assert recovered["truth_state"] == "overwind-acknowledged"
+
+    subscriber.remote_cursor = 1
+    subscriber.plane.watermark = 0
+    with pytest.raises(ValueError, match="rebuild required"):
+        subscriber.sync()

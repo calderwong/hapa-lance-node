@@ -67,11 +67,16 @@ class LanceCardPlane:
         consumed_rows = []
         for event in sorted(events, key=lambda e: int(e["ledger_position"])):
             event_id = event["event_id"]
-            if self.state.execute("SELECT 1 FROM consumed_events WHERE event_id=?", (event_id,)).fetchone():
-                duplicates += 1
-                continue
             raw = event.get("event") or event.get("payload")
             position = int(event["ledger_position"])
+            previous = self.state.execute(
+                "SELECT ledger_position,event_digest FROM consumed_events WHERE event_id=?", (event_id,)
+            ).fetchone()
+            if previous:
+                if previous["ledger_position"] != position or previous["event_digest"] != raw["digests"]["event"]:
+                    raise ValueError("An existing event does not match the incoming cursor and digest")
+                duplicates += 1
+                continue
             card_id = raw["card_id"]
             revision = int(raw["revision"]["resulting"])
             event_type = raw["event_type"]

@@ -19,8 +19,11 @@ A Lance watermark records local projection progress. The status route reports
 a populated projection as `local-projection-unverified`. A live sync or rebuild
 response reports `overwind-acknowledged` only when Overwind confirms the exact
 subscriber and cursor for the projected batch tail. An empty batch has no new
-receipt. The status store still has no durable receipt or receipt-bound resume
-cursor. A failed acknowledgement can leave an advanced local watermark.
+receipt. Sync resumes from Overwind's accepted cursor, so an acknowledgement
+failure after a local commit replays the unacknowledged events. Duplicate
+event IDs must match the recorded position and digest. If the remote
+checkpoint is ahead of the local projection, sync reports that a rebuild is
+required. The offline status store carries no durable acknowledgement receipt.
 
 Rebuild currently clears the serving datasets before replay. An interrupted or
 invalid replay can leave a partial projection. A release review must verify

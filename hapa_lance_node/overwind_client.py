@@ -39,6 +39,17 @@ class OverwindCardSubscriber:
             "config": {"consumer": "hapa-lance-node", "projection": "lance-vector-columnar", "freshness_slo_seconds": 60}
         })
 
+    def acknowledged_cursor(self) -> int:
+        query = urlencode({"subscriber_id": self.subscriber_id})
+        status = self.request(f"/v1/cards/subscriptions/status?{query}")
+        cursor, head = status.get("cursor"), status.get("head")
+        if (status.get("ok") is not True or status.get("schema") != "hapa.card.subscription.v1"
+                or status.get("subscriber_id") != self.subscriber_id
+                or status.get("replay_authority") != "postgres"
+                or type(cursor) is not int or type(head) is not int or not 0 <= cursor <= head):
+            raise ValueError("Invalid Overwind subscriber checkpoint")
+        return cursor
+
     def deltas(self, after: int) -> Tuple[List[Dict[str, Any]], int]:
         items: List[Dict[str, Any]] = []
         head = after
@@ -84,7 +95,10 @@ class OverwindCardSubscriber:
 
     def sync(self) -> Dict[str, Any]:
         self.register()
-        after = int(self.plane.status(self.subscriber_id)["source_watermark"])
+        after = self.acknowledged_cursor()
+        local = self.plane.status(self.subscriber_id)
+        if after > local["source_watermark"]:
+            raise ValueError("Overwind checkpoint is ahead of the local projection; rebuild required")
         items, head = self.deltas(after)
         result = self.plane.consume(items, self.subscriber_id)
         acknowledged = self.acknowledge(items, result)
