@@ -9,3 +9,20 @@ Reserved append-only datasets are `hapa_card_events`, `hapa_card_current`, `hapa
 Generic overwrite and delete operations reject these names. Origin publication writes canonical create/revise events with a monotonic origin cursor into the SQLite/WAL outbox. Subscriber delivery records each Overwind event ID before advancing its durable cursor, making retries idempotent. Tombstones append instead of deleting history.
 
 The explicit rebuild operation clears only rebuildable Card-plane datasets and replays the supplied authoritative Overwind event stream. Acceptance requires identical Card IDs, revisions, lineage, embedding metadata, tombstone state, source watermark, and projection digest.
+
+## Verification limits for this source revision
+
+The four local dataset and Card-plane tests cover synthetic source events,
+duplicate delivery, rebuild parity, and reserved dataset protections.
+
+A Lance watermark records local projection progress. The status route currently
+uses a nonzero watermark to report `overwind-acknowledged`, even though
+authenticated callers can supply local event batches and the status store holds
+no separate receipt. A failed remote acknowledgement can therefore leave an
+advanced local watermark. Treat that status as local progress. Overwind's
+accepted receipt remains the authority for acknowledged delivery.
+
+Rebuild currently clears the serving datasets before replay. An interrupted or
+invalid replay can leave a partial projection. A release review must verify
+receipt-bound checkpoint recovery and an interruption-safe rebuild before
+claiming those guarantees.
