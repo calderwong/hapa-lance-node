@@ -1,4 +1,5 @@
 {
+  "intention": "rebuildable projection and vector index",
   "id": "hapa-lance-node",
   "name": "Hapa Lance Node",
   "kind": "service",
