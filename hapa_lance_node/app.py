@@ -123,7 +123,7 @@ async def delete_dataset(name: str, _ok: bool = Depends(auth.verify)):
 
 @app.get("/v1/card-plane/status")
 async def card_plane_status(_ok: bool = Depends(auth.verify)):
-    return {**card_plane.status("hapa-lance-node"), "truth_state": "overwind-acknowledged" if card_plane.status("hapa-lance-node")["source_watermark"] else "local-stale", "freshness_slo_seconds": 60, "fallback_policy": {"mode": "explicit_local_projection", "bounded": True, "reversible": True, "max_stale_seconds": 3600}}
+    return {**card_plane.status("hapa-lance-node"), "freshness_slo_seconds": 60, "fallback_policy": {"mode": "explicit_local_projection", "bounded": True, "reversible": True, "max_stale_seconds": 3600}}
 
 
 @app.get("/v1/card-plane/current")

@@ -55,29 +55,38 @@ class OverwindCardSubscriber:
                 break
         return items, head
 
-    def acknowledge(self, items: List[Dict[str, Any]]) -> None:
+    def acknowledge(self, items: List[Dict[str, Any]], projection: Dict[str, Any]) -> bool:
         if not items:
-            return
+            return False
         tail = items[-1]
-        self.request("/v1/cards/subscriptions/ack", "POST", {
+        cursor = int(tail["ledger_position"])
+        if projection["source_watermark"] != cursor or projection["last_event_id"] != tail["event_id"]:
+            raise ValueError("Overwind batch tail does not match the local projection")
+        receipt = self.request("/v1/cards/subscriptions/ack", "POST", {
             "subscriber_id": self.subscriber_id,
-            "cursor": int(tail["ledger_position"]),
+            "cursor": cursor,
             "event_id": tail["event_id"]
         })
+        if (receipt.get("ok") is not True or receipt.get("schema") != "hapa.card.subscription.v1"
+                or receipt.get("subscriber_id") != self.subscriber_id
+                or type(receipt.get("acknowledged_cursor")) is not int
+                or receipt["acknowledged_cursor"] != cursor):
+            raise ValueError("Overwind acknowledgement does not match the projected batch")
+        return True
 
     def rebuild(self) -> Dict[str, Any]:
         self.register()
         items, head = self.deltas(0)
         result = self.plane.rebuild(items, self.subscriber_id)
-        self.acknowledge(items)
+        acknowledged = self.acknowledge(items, result)
         return {**result, "head": head, "lag": max(0, head - int(result["source_watermark"])),
-                "truth_state": "overwind-acknowledged", "fallback_policy": {"mode": "explicit_local_projection", "bounded": True, "reversible": True, "max_stale_seconds": 3600}}
+                "truth_state": "overwind-acknowledged" if acknowledged else result["truth_state"], "fallback_policy": {"mode": "explicit_local_projection", "bounded": True, "reversible": True, "max_stale_seconds": 3600}}
 
     def sync(self) -> Dict[str, Any]:
         self.register()
         after = int(self.plane.status(self.subscriber_id)["source_watermark"])
         items, head = self.deltas(after)
         result = self.plane.consume(items, self.subscriber_id)
-        self.acknowledge(items)
+        acknowledged = self.acknowledge(items, result)
         return {**result, "head": head, "lag": max(0, head - int(result["source_watermark"])),
-                "truth_state": "overwind-acknowledged", "fallback_policy": {"mode": "explicit_local_projection", "bounded": True, "reversible": True, "max_stale_seconds": 3600}}
+                "truth_state": "overwind-acknowledged" if acknowledged else result["truth_state"], "fallback_policy": {"mode": "explicit_local_projection", "bounded": True, "reversible": True, "max_stale_seconds": 3600}}

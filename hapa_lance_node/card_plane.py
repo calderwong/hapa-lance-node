@@ -147,7 +147,8 @@ class LanceCardPlane:
         row = self.state.execute("SELECT ledger_position,event_id FROM subscriber_state WHERE subscriber_id=?", (subscriber_id,)).fetchone()
         return {"subscriber_id": subscriber_id, "source_watermark": int(row["ledger_position"]) if row else 0,
                 "last_event_id": row["event_id"] if row else None, "current_cards": len(self.current_rows()),
-                "truth_role": "rebuildable_projection", "subscriber_truth": "overwind-postgres"}
+                "truth_role": "rebuildable_projection", "subscriber_truth": "overwind-postgres",
+                "truth_state": "local-projection-unverified" if row else "local-stale"}
 
     def publish(self, local_id: str, card: Dict[str, Any], occurred_at: str) -> Dict[str, Any]:
         card_id = f"hapa-card:v1:{_b64(self.origin_node)}:{_b64(local_id)}"

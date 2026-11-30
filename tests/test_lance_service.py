@@ -69,6 +69,7 @@ def test_card_plane_producer_subscriber_and_rebuild_parity(tmp_path: Path):
                {"ledger_position":4,"event_id":tombstone["event_id"],"event":tombstone}]
     first = plane.consume(events)
     assert first["accepted"] == 4 and first["source_watermark"] == 4
+    assert first["truth_state"] == "local-projection-unverified"
     duplicate = plane.consume(events)
     assert duplicate["accepted"] == 0 and duplicate["duplicates"] == 4
     before = digest(plane.current_rows())
@@ -84,3 +85,27 @@ def test_card_plane_producer_subscriber_and_rebuild_parity(tmp_path: Path):
     with pytest.raises(ValueError):
         plane.lance.delete("hapa_card_current")
     plane.close()
+
+def test_overwind_acknowledgement_requires_batch_and_receipt_binding():
+    from hapa_lance_node.overwind_client import OverwindCardSubscriber
+
+    class FixtureSubscriber(OverwindCardSubscriber):
+        subscriber_id = "fixture"
+        receipt = {"ok": True, "schema": "hapa.card.subscription.v1",
+                   "subscriber_id": "fixture", "acknowledged_cursor": 4}
+
+        def request(self, path, method, body):
+            assert (path, method) == ("/v1/cards/subscriptions/ack", "POST")
+            assert body == {"subscriber_id": "fixture", "cursor": 4, "event_id": "tail"}
+            return self.receipt
+
+    consumer = FixtureSubscriber.__new__(FixtureSubscriber)
+    projection = {"source_watermark": 4, "last_event_id": "tail"}
+    items = [{"ledger_position": 4, "event_id": "tail"}]
+    assert not consumer.acknowledge([], projection)
+    assert consumer.acknowledge(items, projection)
+    with pytest.raises(ValueError, match="local projection"):
+        consumer.acknowledge(items, {**projection, "last_event_id": "other"})
+    consumer.receipt = {**consumer.receipt, "acknowledged_cursor": 5}
+    with pytest.raises(ValueError, match="projected batch"):
+        consumer.acknowledge(items, projection)

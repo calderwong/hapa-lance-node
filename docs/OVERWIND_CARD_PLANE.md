@@ -15,12 +15,12 @@ The explicit rebuild operation clears only rebuildable Card-plane datasets and r
 The four local dataset and Card-plane tests cover synthetic source events,
 duplicate delivery, rebuild parity, and reserved dataset protections.
 
-A Lance watermark records local projection progress. The status route currently
-uses a nonzero watermark to report `overwind-acknowledged`, even though
-authenticated callers can supply local event batches and the status store holds
-no separate receipt. A failed remote acknowledgement can therefore leave an
-advanced local watermark. Treat that status as local progress. Overwind's
-accepted receipt remains the authority for acknowledged delivery.
+A Lance watermark records local projection progress. The status route reports
+a populated projection as `local-projection-unverified`. A live sync or rebuild
+response reports `overwind-acknowledged` only when Overwind confirms the exact
+subscriber and cursor for the projected batch tail. An empty batch has no new
+receipt. The status store still has no durable receipt or receipt-bound resume
+cursor. A failed acknowledgement can leave an advanced local watermark.
 
 Rebuild currently clears the serving datasets before replay. An interrupted or
 invalid replay can leave a partial projection. A release review must verify
