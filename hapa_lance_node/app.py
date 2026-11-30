@@ -1,18 +1,22 @@
 from datetime import datetime
 from pathlib import Path
-from typing import Optional
+from typing import Any, Dict, List, Optional
 
-from fastapi import Depends, FastAPI, HTTPException, Query
+from fastapi import Body, Depends, FastAPI, HTTPException, Query
 from fastapi.responses import HTMLResponse
 
 from . import __version__
 from .auth import TokenAuth
 from .config import base_url, dataset_root, repo_root
 from .lance_service import LanceService
+from .card_plane import LanceCardPlane
+from .overwind_client import OverwindCardSubscriber
 from .models import DatasetCreate, JsonlIngest, MarkdownFolderIngest, RecordsAppend, VectorSearch
 
 auth = TokenAuth()
 service = LanceService()
+card_plane = LanceCardPlane(dataset_root())
+overwind_cards = OverwindCardSubscriber(card_plane)
 
 app = FastAPI(title="Hapa Lance Node", version=__version__)
 
@@ -64,11 +68,16 @@ def capabilities_payload():
             "local_text_embedding",
             "vector_search",
             "delete_dataset",
+            "card_event_publish",
+            "overwind_delta_consume",
+            "overwind_snapshot_delta_pull",
+            "card_plane_rebuild",
+            "card_plane_status",
         ],
         "future_lanes": [
             "hybrid_search",
             "card_embedding_projection",
-            "hypercore_lineage_bridge",
+            "production_embedding_model",
         ],
         "hapa_truth_role": "local_projection_index",
     }
@@ -106,7 +115,46 @@ async def inspect_dataset(name: str, sample_rows: int = Query(5, ge=0, le=100), 
 
 @app.delete("/v1/datasets/{name}")
 async def delete_dataset(name: str, _ok: bool = Depends(auth.verify)):
-    return {"deleted": service.delete(name), "name": name}
+    try:
+        return {"deleted": service.delete(name), "name": name}
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+
+@app.get("/v1/card-plane/status")
+async def card_plane_status(_ok: bool = Depends(auth.verify)):
+    return {**card_plane.status("hapa-lance-node"), "freshness_slo_seconds": 60, "fallback_policy": {"mode": "explicit_local_projection", "bounded": True, "reversible": True, "max_stale_seconds": 3600}}
+
+
+@app.get("/v1/card-plane/current")
+async def card_plane_current(_ok: bool = Depends(auth.verify)):
+    return {"cards": card_plane.current_rows(), **card_plane.status("hapa-lance-node")}
+
+
+@app.post("/v1/card-plane/origin")
+async def card_plane_publish(payload: Dict[str, Any] = Body(...), _ok: bool = Depends(auth.verify)):
+    try:
+        return card_plane.publish(str(payload["local_id"]), dict(payload["card"]), str(payload.get("occurred_at") or datetime.utcnow().isoformat() + "Z"))
+    except Exception as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+
+@app.post("/v1/card-plane/deltas")
+async def card_plane_deltas(payload: Dict[str, Any] = Body(default={}), _ok: bool = Depends(auth.verify)):
+    try:
+        events = list(payload.get("events") or [])
+        return card_plane.consume(events, str(payload.get("subscriber_id") or "hapa-lance-node")) if events else overwind_cards.sync()
+    except Exception as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+
+@app.post("/v1/card-plane/rebuild")
+async def card_plane_rebuild(payload: Dict[str, Any] = Body(default={}), _ok: bool = Depends(auth.verify)):
+    try:
+        events = list(payload.get("events") or [])
+        return card_plane.rebuild(events, str(payload.get("subscriber_id") or "hapa-lance-node")) if events else overwind_cards.rebuild()
+    except Exception as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
 
 
 @app.post("/v1/datasets/{name}/records")

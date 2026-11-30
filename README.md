@@ -229,3 +229,7 @@ Local projection/index layer for Cards, wiki chunks, embeddings, and multimodal 
 <!-- HAPA_NODE_ATLAS_DEMO:END -->
 
 See the [interface contract](docs/INTERFACES.md) for local routes and operator commands.
+
+## Overwind Card Plane
+
+See the [Card Plane guide](docs/OVERWIND_CARD_PLANE.md) for checkpoint, projection, and rebuild behavior.

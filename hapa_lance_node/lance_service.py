@@ -11,6 +11,8 @@ import pyarrow as pa
 from .config import dataset_root
 from .models import DatasetInfo
 
+RESERVED_CARD_DATASETS = {"hapa_card_current", "hapa_card_events", "hapa_card_relationships", "hapa_card_embeddings", "hapa_card_checkpoints"}
+
 
 class LanceService:
     def __init__(self, root: Optional[Path] = None):
@@ -37,6 +39,9 @@ class LanceService:
     def write_records(self, name: str, records: List[Dict[str, Any]], mode: str = "append") -> DatasetInfo:
         if not records:
             raise ValueError("records cannot be empty")
+        safe_name = self.safe_name(name)
+        if safe_name in RESERVED_CARD_DATASETS and mode in {"create", "overwrite"}:
+            raise ValueError("reserved Card-plane datasets are append-only; use the explicit Overwind rebuild operation")
         uri = self.dataset_uri(name)
         write_mode = "overwrite" if mode in {"create", "overwrite"} or not uri.exists() else "append"
         table = self.records_to_table(records)
@@ -118,6 +123,8 @@ class LanceService:
         )
 
     def delete(self, name: str) -> bool:
+        if self.safe_name(name) in RESERVED_CARD_DATASETS:
+            raise ValueError("reserved Card-plane datasets cannot be deleted through the generic API")
         uri = self.dataset_uri(name)
         if not uri.exists():
             return False
