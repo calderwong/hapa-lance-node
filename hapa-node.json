@@ -1,0 +1,5 @@
+{
+  "id": "hapa-lance-node",
+  "name": "Hapa Lance Node",
+  "intention": "Maintain a rebuildable projection and vector index for Hapa sources."
+}
