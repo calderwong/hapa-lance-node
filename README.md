@@ -229,3 +229,7 @@ Local projection/index layer for Cards, wiki chunks, embeddings, and multimodal 
 <!-- HAPA_NODE_ATLAS_DEMO:END -->
 
 See the [interface contract](docs/INTERFACES.md) for local routes and operator commands.
+
+## Interface checks
+
+[Compare the documented interfaces](docs/FEATURE_PARITY.md) and see what each check can establish for this source edition.
